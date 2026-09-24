@@ -36,6 +36,8 @@ Xiaomi 13 的 MVTBOT 在 13:54:02、13:54:43，以及 Xiaomi 14 的原始 Google
 
 状态：独立记录，未修复。原版 2026-09-16 13:56:52 在 `MainActivity.onDestroy → BLEManager.unregister` 出现接收器注销异常。它与 APP-001 的 NUL/整数转换堆栈不同，不能混算为同一原因。
 
+2026-09-24 v22 在型号 2211133C / Android 16 上再次复现。已核对：接收器通过 Application Context 注册，却通过 Activity Context 注销；不能仅称为重复注销。v21/v22 的 BLEManager 及 MainActivity.onCreate/onDestroy 对比不变，本轮未修复。安装、界面检查和原始证据位置见 [v22 手机测试](../changes/APP-UI-001/DEVICE_VALIDATION.md)。
+
 ## 分析材料的可信度
 
 - `project/`：完整单 APK 的 v21 重建输入，DEX 与原包相同；可以重编译资源和重新封装。

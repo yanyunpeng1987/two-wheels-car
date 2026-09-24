@@ -2,7 +2,7 @@
 
 用户需求日期：2026-09-24。输入固定为 v21 `2.3.6-mvtbot.2`，输出为 v22 `2.3.6-mvtbot.3`，包名保持 `com.Wonder.bot`。
 
-状态：实现、签名构建与最终 APK 静态检查通过；手机实测待验证。产物哈希、检查范围及实机验收表见 [VALIDATION.md](VALIDATION.md)。
+状态：实现、签名构建与最终 APK 静态检查通过；当前手机覆盖安装、启动及中文信息页已检查，仍有 APP-002 生命周期异常及未覆盖场景。产物哈希见 [VALIDATION.md](VALIDATION.md)，手机结果见 [DEVICE_VALIDATION.md](DEVICE_VALIDATION.md)。
 
 ## 验收定义
 

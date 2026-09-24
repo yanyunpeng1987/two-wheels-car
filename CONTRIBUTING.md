@@ -54,7 +54,7 @@ python tools/verify_android.py --project-root Android/MVTBOT/project
 powershell -NoProfile -ExecutionPolicy Bypass -File Android/MVTBOT/tools/Build-MVTBOT.ps1 -Unsigned
 ```
 
-输入核验针对未修改的 v21 基线。业务修改后的差异应版本化，不能覆盖代码来消除报错。正式签名使用本机既有材料；缺失时不创建替代密钥冒充原证书。当前打包脚本要求 DEX 保持原样，逻辑开发必须另行调整并验证构建路径。
+输入核验针对未修改的 v21 基线。业务修改后的差异应版本化，不能覆盖代码来消除报错。正式签名使用本机既有材料；缺失时不创建替代密钥冒充原证书。默认打包保留原始 DEX；构建 v22 界面补丁时追加 `-PatchDirectory Android/MVTBOT/changes/APP-UI-001`，在隔离快照应用精确补丁、重建主 DEX 并核验成品全部类及其他载荷。新增逻辑补丁仍需各自的行为回归。
 
 GitHub Actions 检查固件源码布局、主机 C 回归、Android 管理文件/清单与工具语法。CI 不含私有 APK 输入、Android 签名和 Keil 许可，**CI 成功不等于 APK/Keil 完整编译、安装/烧录或整车验收**。
 

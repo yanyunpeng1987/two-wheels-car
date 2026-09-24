@@ -6,6 +6,8 @@ Builds MVTBOT from a private project snapshot without installing it.
 Requires the existing development certificate for signed builds. This script
 never creates signing keys, persists environment changes, or accesses devices.
 Use -Unsigned when the original signing material is unavailable.
+Use -PatchDirectory for an explicit, baseline-guarded resource/smali patch.
+Without it, the existing raw-DEX packaging workflow remains the default.
 #>
 [CmdletBinding()]
 param(
@@ -17,6 +19,8 @@ param(
     [string]$BuildToolsVersion = '36.0.0',
     [string]$KeyStorePath,
     [string]$PasswordFile,
+    [string]$PatchDirectory,
+    [string]$PythonExe = 'python.exe',
     [switch]$Unsigned
 )
 
@@ -187,6 +191,15 @@ try {
         @($ApktoolJar, 'Apktool JAR'), @($java, 'JDK Java'),
         @($zipalign, 'zipalign'), @($aapt2, 'aapt2')
     )) { Assert-File $item[0] $item[1] }
+    if ($PatchDirectory) {
+        $PatchDirectory = Resolve-FileSystemPath $PatchDirectory
+        $patchHelper = Join-Path $PSScriptRoot 'Apply-UiPatch.py'
+        Assert-File (Join-Path $PatchDirectory 'patch.json') 'Versioned patch definition'
+        Assert-File (Join-Path $ModuleRoot 'baseline\project-files.json') 'Immutable v21 baseline manifest'
+        Assert-File $patchHelper 'Patch build helper'
+        $pythonCommand = Get-Command $PythonExe -CommandType Application -ErrorAction Stop | Select-Object -First 1
+        $PythonExe = $pythonCommand.Source
+    }
     if (-not $Unsigned) {
         if (-not $KeyStorePath) { $KeyStorePath = Join-Path $env:LOCALAPPDATA 'Android\Signing\MVTBOT\mvtbot-development.p12' }
         if (-not $PasswordFile) { $PasswordFile = Join-Path $env:LOCALAPPDATA 'Android\Signing\MVTBOT\keystore-password.dpapi' }
@@ -247,10 +260,21 @@ try {
     Copy-Item -LiteralPath $frameworkDirectory -Destination $snapshotFramework -Recurse
     $report.snapshotProject = $snapshot
 
+    $javaOptions = @('-Xmx2g', '-Dfile.encoding=UTF-8', '-Duser.language=en', '-Duser.country=US')
+    if ($PatchDirectory) {
+        $stage = 'Guarded UI patch preparation'
+        Write-Host 'Verifying v21 baseline, decoding primary DEX and applying the explicit patch.'
+        $patchWork = Join-Path $OutputDirectory 'ui-patch'
+        $patchArguments = @('--module-root', $ModuleRoot, '--snapshot', $snapshot, '--patch-directory', $PatchDirectory, '--work-directory', $patchWork, '--java', $java, '--apktool', $ApktoolJar)
+        $null = Invoke-BuildTool $PythonExe (@($patchHelper, 'prepare') + $patchArguments) (Join-Path $OutputDirectory 'ui-patch-prepare.log')
+        $patchPrepared = Get-Content -LiteralPath (Join-Path $patchWork 'ui-patch-report.json') -Raw | ConvertFrom-Json
+        $report.patchDirectory = $PatchDirectory
+        $report.primaryDexRebuilt = [bool]$patchPrepared.primaryDexRebuilt
+    } else { $report.primaryDexRebuilt = $false }
+
     $stage = 'Apktool build'
     Write-Host 'Compiling the project snapshot with Apktool (2 workers).'
     $unsignedApk = Join-Path $OutputDirectory 'MVTBOT-unsigned.apk'
-    $javaOptions = @('-Xmx2g', '-Dfile.encoding=UTF-8', '-Duser.language=en', '-Duser.country=US')
     $null = Invoke-BuildTool $java ($javaOptions + @('-jar', $ApktoolJar, 'b', $snapshot, '--frame-path', $snapshotFramework, '--jobs', '2', '-o', $unsignedApk)) (Join-Path $OutputDirectory 'apktool-build.log')
     Assert-File $unsignedApk 'Built APK'
 
@@ -282,6 +306,9 @@ try {
     $report.packageName = $packageMatch.Groups[1].Value
     $report.versionCode = $packageMatch.Groups[2].Value
     $report.versionName = $packageMatch.Groups[3].Value
+    if ($PatchDirectory -and ($report.versionCode -ne [string]$patchPrepared.targetVersionCode -or $report.versionName -ne $patchPrepared.targetVersionName)) {
+        throw 'The compiled APK version does not match the explicit patch target.'
+    }
     $report.manifestSummary = @($badging.Text -split '\r?\n' | Where-Object { $_ -match '^(package:|(?:min)?sdkVersion:|targetSdkVersion:|application-label|launchable-activity:|native-code:)' })
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -316,6 +343,12 @@ try {
     } finally { $archive.Dispose() }
     # PNGs may be losslessly re-encoded by AAPT; image pixels are a separate gate.
     $report.payloadChecks = $checks
+    if ($PatchDirectory) {
+        $stage = 'Rebuilt DEX and source baseline verification'
+        Write-Host 'Re-disassembling the final primary DEX and comparing every class with expected patched smali.'
+        $null = Invoke-BuildTool $PythonExe (@($patchHelper, 'verify') + $patchArguments + @('--apk', $finalApk)) (Join-Path $OutputDirectory 'ui-patch-verify.log')
+        $report.uiPatch = Get-Content -LiteralPath (Join-Path $patchWork 'ui-patch-report.json') -Raw | ConvertFrom-Json
+    }
     $report.alignmentVerified = $true
     $report.apk = $finalApk
     $report.apkBytes = (Get-Item -LiteralPath $finalApk).Length

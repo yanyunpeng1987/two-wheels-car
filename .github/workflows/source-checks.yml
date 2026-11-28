@@ -23,6 +23,8 @@ jobs:
         run: python3 tools/verify_project.py
       - name: Verify Android management files and baseline manifest
         run: python3 tools/verify_android.py
+      - name: Check gamepad bench scoring with synthetic samples
+        run: python3 -B tools/gamepad_validation/test_validation.py
       - name: Execute gamepad report, adapter and class regression tests
         run: |
           mkdir -p build/tests

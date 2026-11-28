@@ -20,6 +20,8 @@ GitHub：[yanyunpeng1987/two-wheels-car](https://github.com/yanyunpeng1987/two-w
 
 2026-09-28已安装的MVTBOT APK40与当时HC-05D配套固件获用户基本测试通过；对应源码、APP业务补丁、构建工具和验证摘要从 `codex/hc05d-ble-reliability` 纳入本次 `codex/development-sync-20261015` 整合。[当前APK版本显示与安装记录](docs/APP_VERSION_INFO_20260928.md)、[蓝牙及MCU部署记录](docs/HC05D_DEPLOYMENT_20260928.md)记录完整产物哈希和测试范围。APK原始输入、签名、成品与原始设备日志按既有规则本地保存。当前固件推荐为后续r5；手柄升级未新增APP或蓝牙整车联调验收，不能将9月配对结果直接外推到APK40＋r5全部场景。
 
+新电脑迁移可先看[交接说明](docs/NEW_PC.md)，其中列有固件构建命令、Android 输入包及核验步骤。
+
 新电脑先克隆仓库并安装下文所列工具：
 
 ```powershell
